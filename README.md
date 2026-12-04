@@ -73,9 +73,24 @@ Open the storefront at `http://localhost:5173`; the API health endpoint is `http
 
 ## Accounts and data
 
-Customer accounts can be created through the registration page. Public registration always creates a customer; admin access requires an account whose role is provisioned as `admin` by a trusted operator. There is currently no seed script or demo credential set, so create products and an admin account through a controlled database setup before evaluating admin flows. Do not expose production credentials in a submission.
+Customer accounts can be created through the registration page. Public registration always creates a customer; admin access requires an account whose role is provisioned as `admin` by a trusted operator. No demo credentials are included.
+
+To add the sample catalog to the database configured by `server/.env`, run:
+
+```powershell
+cd server
+npm run seed:demo
+```
+
+The script requires an active admin account, adds the missing sample products by SKU, and refreshes image URLs for matching sample SKUs. It is safe to rerun. Confirm `MONGO_URI` points to the intended database before running it; do not expose production credentials in a submission.
 
 Products can be created in the admin product screen once signed in as an admin. The `WELCOME10` coupon gives 10% off a subtotal of at least ₹500, capped at ₹500. The API recalculates and validates the discount during checkout; displayed client totals are estimates. There are no migrations because Mongoose manages the current document schema; MongoDB indexes are declared by the models.
+
+## Deployment
+
+The customer storefront is deployed at [shopsphere-mu-khaki.vercel.app](https://shopsphere-mu-khaki.vercel.app), and its API is hosted at `https://shopsphere-api-in95.onrender.com`. Configure the Vercel project to use `client` as its root directory. Set `VITE_API_URL` to the API URL ending in `/api`; the client also appends `/api` when given the bare API host. `client/vercel.json` rewrites app routes to the SPA entry point so direct links such as `/products` resolve.
+
+The API deployment needs `MONGO_URI` and `JWT_SECRET`. Set `CLIENT_URL` to the exact Vercel origin (`https://shopsphere-mu-khaki.vercel.app`); multiple allowed origins can be comma-separated. Redeploy the API after changing server code or environment variables.
 
 ## Main API routes
 
@@ -110,10 +125,9 @@ The backend has focused coupon-rule unit tests. There is not yet an automated ch
 
 ## Known limitations before submission
 
-- A marketing-focused home page, order idempotency key, seed data, API schema documentation, and deployment are not implemented.
+- Checkout does not yet use an order idempotency key, and there is no separate API schema document.
 - Checkout uses a clearly labelled mock payment or cash on delivery. Mock payment is not a real payment integration.
 - Admin routes are API-protected and the client checks the role, but admin credentials must be provisioned outside public registration.
 - Customer and admin list screens currently request a bounded first page; pagination controls are not yet exposed in those admin screens.
-- No live deployment is configured. Do not represent the local application as deployed.
 
 See [docs/system-design.md](docs/system-design.md) for architecture, data integrity, and scale considerations.

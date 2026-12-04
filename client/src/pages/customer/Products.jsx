@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 import "./Products.css";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 function Products() {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialCategory = searchParams.get("category") || "";
 
 const [addingProductId, setAddingProductId] = useState(null);
 const [cartMessage, setCartMessage] = useState("");
@@ -15,7 +17,7 @@ const [cartMessage, setCartMessage] = useState("");
   });
 
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,7 +67,13 @@ const [cartMessage, setCartMessage] = useState("");
         }
       });
 
-    api.get("/products", { params: { page: 1, limit: 10 } })
+    api.get("/products", {
+      params: {
+        category: initialCategory || undefined,
+        page: 1,
+        limit: 10,
+      },
+    })
       .then((response) => {
         if (!active) return;
         setProducts(response.data.products || []);
@@ -87,7 +95,7 @@ const [cartMessage, setCartMessage] = useState("");
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialCategory]);
 
   const handleSearch = (event) => {
     event.preventDefault();

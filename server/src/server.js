@@ -19,6 +19,14 @@ const connectDB = require("./config/db");
 const { protect, authorizeRoles } = require("./middleware/authMiddleware");
 
 const app = express();
+const allowedOrigins = new Set([
+  "http://localhost:5173",
+  "https://shopsphere-mu-khaki.vercel.app",
+  ...(process.env.CLIENT_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+]);
 
 // ==========================================
 // 1. SECURITY MIDDLEWARE
@@ -33,7 +41,13 @@ app.use(helmet());
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Origin is not allowed by CORS"));
+    },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
