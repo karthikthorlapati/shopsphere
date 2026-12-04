@@ -2,6 +2,14 @@
 
 ShopSphere is a MERN-style e-commerce application with a React storefront, an Express API, and MongoDB persistence. It includes customer registration/login, product discovery/details, a cart, checkout with a server-validated coupon, order history, and admin dashboard/product/order/customer screens.
 
+## Live demo
+
+| Service | URL |
+| --- | --- |
+| Storefront | [https://shopsphere-mu-khaki.vercel.app](https://shopsphere-mu-khaki.vercel.app) |
+| API base | [https://shopsphere-api-in95.onrender.com](https://shopsphere-api-in95.onrender.com) |
+| API health check | [https://shopsphere-api-in95.onrender.com/api/health](https://shopsphere-api-in95.onrender.com/api/health) |
+
 ## Stack
 
 - React 19, Vite, React Router, Axios
@@ -88,7 +96,7 @@ Products can be created in the admin product screen once signed in as an admin. 
 
 ## Deployment
 
-The customer storefront is deployed at [shopsphere-mu-khaki.vercel.app](https://shopsphere-mu-khaki.vercel.app), and its API is hosted at `https://shopsphere-api-in95.onrender.com`. Configure the Vercel project to use `client` as its root directory. Set `VITE_API_URL` to the API URL ending in `/api`; the client also appends `/api` when given the bare API host. `client/vercel.json` rewrites app routes to the SPA entry point so direct links such as `/products` resolve.
+The customer storefront is deployed at [shopsphere-mu-khaki.vercel.app](https://shopsphere-mu-khaki.vercel.app), and its API is hosted at [shopsphere-api-in95.onrender.com](https://shopsphere-api-in95.onrender.com). The API health endpoint is [shopsphere-api-in95.onrender.com/api/health](https://shopsphere-api-in95.onrender.com/api/health). Configure the Vercel project to use `client` as its root directory. Set `VITE_API_URL` to the API URL ending in `/api`; the client also appends `/api` when given the bare API host. `client/vercel.json` rewrites app routes to the SPA entry point so direct links such as `/products` resolve.
 
 The API deployment needs `MONGO_URI` and `JWT_SECRET`. Set `CLIENT_URL` to the exact Vercel origin (`https://shopsphere-mu-khaki.vercel.app`); multiple allowed origins can be comma-separated. Redeploy the API after changing server code or environment variables.
 
