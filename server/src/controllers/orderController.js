@@ -11,7 +11,31 @@ const createOrder = async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
-    const { shippingAddress, paymentMethod, couponCode } = req.body || {};
+    const { shippingAddress, paymentMethod, couponCode, idempotencyKey } = req.body || {};
+    let checkoutIdempotencyKey;
+    if (idempotencyKey !== undefined) {
+      if (typeof idempotencyKey !== "string" ||
+          !idempotencyKey.trim() ||
+          idempotencyKey.trim().length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Idempotency key must be between 1 and 100 characters"
+        });
+      }
+      checkoutIdempotencyKey = idempotencyKey.trim();
+
+      const existingOrder = await Order.findOne({
+        user: req.user._id,
+        checkoutIdempotencyKey
+      }).lean();
+      if (existingOrder) {
+        return res.status(200).json({
+          success: true,
+          message: "Existing order returned",
+          order: existingOrder
+        });
+      }
+    }
 
     // 1. Validate shipping address
     const requiredFields = [
@@ -169,6 +193,9 @@ const createOrder = async (req, res) => {
             couponCode: coupon.code || undefined,
             total,
             paymentMethod,
+            ...(checkoutIdempotencyKey
+              ? { checkoutIdempotencyKey }
+              : {}),
             paymentStatus:
               paymentMethod === "mock" ? "paid" : "pending",
             orderStatus: "pending"
@@ -193,6 +220,20 @@ const createOrder = async (req, res) => {
 
   } catch (error) {
     console.error("Create order error:", error);
+
+    if (error.code === 11000 && typeof req.body?.idempotencyKey === "string") {
+      const existingOrder = await Order.findOne({
+        user: req.user._id,
+        checkoutIdempotencyKey: req.body.idempotencyKey.trim()
+      }).lean();
+      if (existingOrder) {
+        return res.status(200).json({
+          success: true,
+          message: "Existing order returned",
+          order: existingOrder
+        });
+      }
+    }
 
     return res.status(error.statusCode || 500).json({
       success: false,
@@ -420,6 +461,10 @@ const updateOrderStatus = async (req, res) => {
             orderStatus,
             ...(orderStatus === "cancelled" && existingOrder.paymentStatus === "paid"
               ? { paymentStatus: "refunded" }
+              : orderStatus === "delivered" &&
+                existingOrder.paymentMethod === "cod" &&
+                existingOrder.paymentStatus === "pending"
+              ? { paymentStatus: "paid" }
               : {})
           }
         },
@@ -475,6 +520,60 @@ const updateOrderStatus = async (req, res) => {
     await session.endSession();
   }
 };
+const completeAdminPayment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID"
+      });
+    }
+
+    const order = await Order.findById(id);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found"
+      });
+    }
+    if (order.orderStatus === "cancelled") {
+      return res.status(400).json({
+        success: false,
+        message: "Cancelled orders cannot be marked as paid"
+      });
+    }
+    if (order.paymentStatus === "refunded") {
+      return res.status(400).json({
+        success: false,
+        message: "Refunded orders cannot be marked as paid"
+      });
+    }
+    if (order.paymentStatus === "paid") {
+      return res.status(200).json({
+        success: true,
+        message: "Payment already recorded",
+        order
+      });
+    }
+
+    order.paymentStatus = "paid";
+    await order.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Payment recorded successfully",
+      order
+    });
+  } catch (error) {
+    console.error("Complete payment error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update payment status"
+    });
+  }
+};
+
 const cancelMyOrder = async (req, res) => {
   const session = await mongoose.startSession();
 
@@ -596,5 +695,6 @@ module.exports = {
   getOrderById,
   getAllOrders,
   updateOrderStatus,
+  completeAdminPayment,
   cancelMyOrder
 };

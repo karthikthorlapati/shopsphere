@@ -7,17 +7,31 @@ const jwt = require("jsonwebtoken");
 
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
 
-    // 1. Validate required fields
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof email !== "string" ||
+      typeof password !== "string"
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please provide name, email and password"
       });
     }
 
-    // 2. Check password length
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address"
+      });
+    }
+
     if (password.length < 8) {
       return res.status(400).json({
         success: false,
@@ -25,9 +39,8 @@ const registerUser = async (req, res) => {
       });
     }
 
-    // 3. Check whether user already exists
     const existingUser = await User.findOne({
-      email: email.toLowerCase().trim()
+      email: normalizedEmail
     });
 
     if (existingUser) {
@@ -37,14 +50,13 @@ const registerUser = async (req, res) => {
       });
     }
 
-    // 4. Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // 5. Create user
     const user = await User.create({
-      name,
-      email: email.toLowerCase().trim(),
-      password: hashedPassword
+      name: normalizedName,
+      email: normalizedEmail,
+      password: hashedPassword,
+      role: "customer"
     });
 
     // 6. Return response (never return password)
@@ -77,11 +89,13 @@ const registerUser = async (req, res) => {
 };
 const loginUser = async (req, res) => {
   try {
-    // 1. Receive email and password
     const { email, password } = req.body || {};
 
-    // 2. Validate required fields
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string"
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please provide email and password"

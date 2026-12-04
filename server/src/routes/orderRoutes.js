@@ -11,6 +11,7 @@ const {
   getOrderById,
   getAllOrders,
   updateOrderStatus,
+  completeAdminPayment,
   cancelMyOrder
 } = require("../controllers/orderController");
 
@@ -33,6 +34,12 @@ router.patch(
   protect,
   authorizeRoles("admin"),
   updateOrderStatus
+);
+router.patch(
+  "/admin/:id/payment",
+  protect,
+  authorizeRoles("admin"),
+  completeAdminPayment
 );
 // Get one order by ID
 router.get("/:id", protect, getOrderById);

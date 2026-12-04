@@ -63,6 +63,26 @@ Prerequisites: Node.js 20.19+ or 22.12+, npm, and a MongoDB deployment. Checkout
 
 Safe templates are provided at [server/.env.example](server/.env.example) and [client/.env.example](client/.env.example).
 
+## Demo accounts
+
+Set the following variables in `server/.env`, using fresh passwords of at least 8 characters:
+
+```text
+DEMO_CUSTOMER_EMAIL=customer@example.com
+DEMO_CUSTOMER_PASSWORD=your-unique-demo-password
+DEMO_ADMIN_EMAIL=admin@example.com
+DEMO_ADMIN_PASSWORD=your-unique-admin-password
+```
+
+Then seed the accounts:
+
+```powershell
+cd server
+npm run seed:accounts
+```
+
+The script creates missing demo customer/admin users, hashes passwords with bcrypt, and never overwrites an existing account password or role. Existing email addresses are left unchanged. Use credentials only for local or test evaluation and do not commit their values.
+
 ## Docker Compose
 
 The Compose stack builds the API and a production Nginx-served client, and starts MongoDB as a single-node replica set so checkout transactions work locally. MongoDB is available only on the private Compose network; this configuration is for local evaluation, not production.

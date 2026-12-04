@@ -3,23 +3,23 @@ const Cart = require("../models/Cart");
 const Product = require("../models/Product");
 
 const calculateCartTotals = (cart) => {
-  // Calculate subtotal for each product
-  const items = cart.items.map((item) => {
-    const itemSubtotal = item.product.price * item.quantity;
+  const plainCart = typeof cart.toObject === "function" ? cart.toObject() : cart;
+  const items = (plainCart.items || [])
+    .filter((item) => item.product)
+    .map((item) => ({
+      ...item,
+      itemSubtotal:
+        Number(item.product?.price || 0) *
+        Number(item.quantity || 0)
+    }));
 
-    return {
-      ...item.toObject(),
-      itemSubtotal
-    };
-  });
-
-  // Calculate total of all cart items
-  const subtotal = items.reduce((total, item) => {
-    return total + item.itemSubtotal;
-  }, 0);
+  const subtotal = items.reduce(
+    (total, item) => total + item.itemSubtotal,
+    0
+  );
 
   return {
-    ...cart.toObject(),
+    ...plainCart,
     items,
     subtotal
   };
@@ -116,7 +116,7 @@ const addToCart = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Product added to cart successfully",
-      cart
+      cart: calculateCartTotals(cart)
     });
 
   } catch (error) {
@@ -252,7 +252,7 @@ const updateCartItem = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Cart quantity updated successfully",
-      cart
+      cart: calculateCartTotals(cart)
     });
 
   } catch (error) {
@@ -317,7 +317,7 @@ const removeFromCart = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Product removed from cart successfully",
-      cart
+      cart: calculateCartTotals(cart)
     });
 
   } catch (error) {
@@ -350,7 +350,7 @@ const clearCart = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Cart cleared successfully",
-      cart
+      cart: calculateCartTotals(cart)
     });
 
   } catch (error) {
@@ -367,5 +367,6 @@ module.exports = {
   getMyCart,
   updateCartItem,
   removeFromCart,
-  clearCart
+  clearCart,
+  calculateCartTotals
 };

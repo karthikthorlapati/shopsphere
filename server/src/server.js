@@ -19,6 +19,7 @@ const connectDB = require("./config/db");
 const { protect, authorizeRoles } = require("./middleware/authMiddleware");
 
 const app = express();
+app.set("trust proxy", 1);
 const allowedOrigins = new Set([
   "http://localhost:5173",
   "https://shopsphere-mu-khaki.vercel.app",
@@ -132,6 +133,45 @@ app.get(
   }
 );
 
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found"
+  });
+});
+
+app.use((error, req, res, next) => {
+  const isCorsError =
+    error instanceof Error &&
+    error.message === "Origin is not allowed by CORS";
+
+  if (isCorsError) {
+    return res.status(403).json({
+      success: false,
+      message: "Origin is not allowed"
+    });
+  }
+
+  const statusCode =
+    Number.isInteger(error.statusCode) &&
+    error.statusCode >= 400 &&
+    error.statusCode < 600
+      ? error.statusCode
+      : 500;
+
+  if (process.env.NODE_ENV !== "production") {
+    console.error("Unhandled API error:", error);
+  }
+
+  return res.status(statusCode).json({
+    success: false,
+    message:
+      statusCode >= 500
+        ? "Internal server error"
+        : error.message || "Request failed"
+  });
+});
+
 // ==========================================
 // 9. DATABASE CONNECTION AND SERVER START
 // ==========================================
@@ -160,4 +200,8 @@ const startServer = async () => {
   }
 };
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;

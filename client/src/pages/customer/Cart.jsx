@@ -18,7 +18,7 @@ function Cart() {
       const token = localStorage.getItem("token");
 
       if (!token) {
-        navigate("/login");
+        navigate("/login", { replace: true, state: { from: "/cart" } });
         return;
       }
 
@@ -38,7 +38,7 @@ function Cart() {
   useEffect(() => {
     let active = true;
     if (!localStorage.getItem("token")) {
-      navigate("/login");
+      navigate("/login", { replace: true, state: { from: "/cart" } });
       return () => {
         active = false;
       };

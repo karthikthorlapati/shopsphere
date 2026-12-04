@@ -286,6 +286,50 @@ const getProductById = async (req, res) => {
   }
 };
 
+const getAdminProducts = async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const status = req.query.status;
+    const filter = {};
+
+    if (status === "active") filter.isActive = true;
+    if (status === "inactive") filter.isActive = false;
+    if (status && !["active", "inactive", "all"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Status must be active, inactive, or all"
+      });
+    }
+
+    const [products, totalProducts] = await Promise.all([
+      Product.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Product.countDocuments(filter)
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      products,
+      pagination: {
+        currentPage: page,
+        totalPages: Math.ceil(totalProducts / limit),
+        totalProducts,
+        limit
+      }
+    });
+  } catch (error) {
+    console.error("Get admin products error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch products"
+    });
+  }
+};
+
 const getProductCategories = async (req, res) => {
   try {
     const categories = await Product.distinct("category", { isActive: true });
@@ -487,6 +531,7 @@ const deleteProduct = async (req, res) => {
 
 module.exports = {
   getAllProducts,
+  getAdminProducts,
   getProductById,
   getProductCategories,
   createProduct,

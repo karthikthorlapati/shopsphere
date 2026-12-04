@@ -1,10 +1,11 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import "./Orders.css";
 
 function Orders() {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -27,6 +28,13 @@ function Orders() {
   }, []);
 
   useEffect(() => {
+    if (!localStorage.getItem("token")) {
+      navigate("/login", {
+        replace: true,
+        state: { from: "/orders" }
+      });
+      return;
+    }
     let active = true;
     api.get("/orders/my-orders")
       .then(({ data }) => {
@@ -45,7 +53,7 @@ function Orders() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [navigate]);
 
   // Fetch details of one order
   const viewOrderDetails = async (orderId) => {

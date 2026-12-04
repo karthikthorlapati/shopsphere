@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
@@ -30,8 +31,16 @@ const getDashboardStats = async (req, res) => {
       Order.aggregate([
         {
           $match: {
-            paymentStatus: "paid",
-            orderStatus: { $ne: "cancelled" }
+            orderStatus: { $nin: ["cancelled"] },
+            paymentStatus: { $ne: "refunded" },
+            $or: [
+              { paymentStatus: "paid" },
+              {
+                paymentMethod: "cod",
+                paymentStatus: "pending",
+                orderStatus: "delivered"
+              }
+            ]
           }
         },
         {
@@ -81,9 +90,10 @@ const getCustomers = async (req, res) => {
     const filter = { role: "customer" };
 
     if (search) {
+      const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } }
+        { name: { $regex: escapedSearch, $options: "i" } },
+        { email: { $regex: escapedSearch, $options: "i" } }
       ];
     }
 
@@ -119,6 +129,12 @@ const getCustomers = async (req, res) => {
 
 const getCustomerDetails = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer ID"
+      });
+    }
     const customer = await User.findOne({
       _id: req.params.id,
       role: "customer"

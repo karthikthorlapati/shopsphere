@@ -4,7 +4,7 @@ import "./Products.css";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 function Products() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get("category") || "";
 
 const [addingProductId, setAddingProductId] = useState(null);
@@ -14,11 +14,12 @@ const [cartMessage, setCartMessage] = useState("");
   const [pagination, setPagination] = useState({
     currentPage: 1,
     totalPages: 1,
+    totalProducts: 0,
   });
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(initialCategory);
-  const [sort, setSort] = useState("");
+  const [sort, setSort] = useState(searchParams.get("sort") || "");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [categoryError, setCategoryError] = useState("");
@@ -103,13 +104,23 @@ const [cartMessage, setCartMessage] = useState("");
   };
 
   const handleCategoryChange = (event) => {
-    setCategory(event.target.value);
-    fetchProductsWithFilters(event.target.value, sort);
+    const selectedCategory = event.target.value;
+    setCategory(selectedCategory);
+    const nextParams = new URLSearchParams(searchParams);
+    if (selectedCategory) nextParams.set("category", selectedCategory);
+    else nextParams.delete("category");
+    setSearchParams(nextParams);
+    fetchProductsWithFilters(selectedCategory, sort);
   };
 
   const handleSortChange = (event) => {
-    setSort(event.target.value);
-    fetchProductsWithFilters(category, event.target.value);
+    const selectedSort = event.target.value;
+    setSort(selectedSort);
+    const nextParams = new URLSearchParams(searchParams);
+    if (selectedSort) nextParams.set("sort", selectedSort);
+    else nextParams.delete("sort");
+    setSearchParams(nextParams);
+    fetchProductsWithFilters(category, selectedSort);
   };
 
   const fetchProductsWithFilters = async (selectedCategory, selectedSort) => {
@@ -190,7 +201,7 @@ const [cartMessage, setCartMessage] = useState("");
           </p>
         </div>
         <span className="product-count">
-          {products.length} products shown
+          {pagination.totalProducts} products
         </span>
       </section>
 
@@ -216,6 +227,9 @@ const [cartMessage, setCartMessage] = useState("");
           <option value="">Default sorting</option>
           <option value="price_asc">Price: Low to high</option>
           <option value="price_desc">Price: High to low</option>
+          <option value="newest">Newest</option>
+          <option value="name_asc">Name: A to Z</option>
+          <option value="name_desc">Name: Z to A</option>
         </select>
       </section>
 

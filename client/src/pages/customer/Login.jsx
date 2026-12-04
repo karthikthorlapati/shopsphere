@@ -1,11 +1,12 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import "./Auth.css";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [form, setForm] = useState({
     email: "",
@@ -14,6 +15,7 @@ function Login() {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const successMessage = location.state?.message;
 
   const handleChange = (event) => {
     setForm({
@@ -39,7 +41,7 @@ function Login() {
       if (response.data.user.role === "admin") {
         navigate("/admin");
       } else {
-        navigate("/products");
+        navigate(location.state?.from || "/products", { replace: true });
       }
     } catch (err) {
       setError(
@@ -58,6 +60,7 @@ function Login() {
         <p className="auth-subtitle">Sign in to continue shopping.</p>
 
         {error && <p className="auth-error">{error}</p>}
+        {successMessage && <p className="auth-success">{successMessage}</p>}
 
         <label htmlFor="email">Email address</label>
         <input

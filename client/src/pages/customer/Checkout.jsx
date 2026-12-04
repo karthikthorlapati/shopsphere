@@ -26,6 +26,13 @@ function Checkout() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!localStorage.getItem("token")) {
+      navigate(`/login?from=${encodeURIComponent("/checkout")}`, {
+        replace: true,
+        state: { from: "/checkout" }
+      });
+      return;
+    }
     let active = true;
     api.get("/cart")
       .then(({ data }) => {
@@ -43,7 +50,7 @@ function Checkout() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [navigate]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;

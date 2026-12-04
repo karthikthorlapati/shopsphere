@@ -5,6 +5,7 @@ const router = express.Router();
 const {
   createProduct,
   getAllProducts,
+  getAdminProducts,
   getProductById,
   getProductCategories,
   updateProduct,
@@ -20,6 +21,12 @@ const {
 // Public: Get all active products
 router.get("/", getAllProducts);
 router.get("/categories", getProductCategories);
+router.get(
+  "/admin/all",
+  protect,
+  authorizeRoles("admin"),
+  getAdminProducts
+);
 // Public: Get a single product
 router.get("/:id", getProductById);
 // Admin only: Create a product

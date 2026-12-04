@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import "./Dashboard.css";
 
 function Dashboard() {
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -67,12 +68,22 @@ function Dashboard() {
     },
   ];
 
+  const signOut = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/products");
+  };
+
   return (
     <div className="admin-dashboard">
       <div className="dashboard-heading">
         <div>
           <h1>Admin Dashboard</h1>
           <p>Here's an overview of your store.</p>
+        </div>
+        <div className="dashboard-header-actions">
+          <Link to="/">Back to Store</Link>
+          <button type="button" onClick={signOut}>Sign Out</button>
         </div>
       </div>
 

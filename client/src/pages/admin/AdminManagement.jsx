@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import "./AdminManagement.css";
 
@@ -24,6 +24,7 @@ const nextStatuses = {
 };
 
 function AdminManagement({ section }) {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -35,12 +36,19 @@ function AdminManagement({ section }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    total: 0
+  });
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("");
 
   useEffect(() => {
     let active = true;
 
     const endpoint = {
-      products: "/products?limit=100",
+      products: "/products/admin/all?limit=50&status=all",
       orders: "/orders/admin/all?limit=50",
       customers: "/admin/customers?limit=50",
     }[section];
@@ -51,6 +59,13 @@ function AdminManagement({ section }) {
         if (section === "products") setProducts(data.products || []);
         if (section === "orders") setOrders(data.orders || []);
         if (section === "customers") setCustomers(data.customers || []);
+        if (data.pagination) {
+          setPagination({
+            currentPage: data.pagination.currentPage || data.pagination.page || 1,
+            totalPages: data.pagination.totalPages || 1,
+            total: data.pagination.totalProducts || data.pagination.totalOrders || data.pagination.total || 0
+          });
+        }
       })
       .catch((requestError) => {
         if (active) {
@@ -125,11 +140,27 @@ function AdminManagement({ section }) {
     setError("");
     setMessage("");
     try {
-      await api.delete(`/products/${product._id}`);
-      setProducts((current) => current.filter((item) => item._id !== product._id));
+      const { data } = await api.delete(`/products/${product._id}`);
+      setProducts((current) => current.map((item) => (
+        item._id === product._id ? data.product : item
+      )));
       setMessage("Product deactivated.");
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to deactivate product.");
+    }
+  };
+
+  const reactivateProduct = async (product) => {
+    setError("");
+    setMessage("");
+    try {
+      const { data } = await api.patch(`/products/${product._id}`, { isActive: true });
+      setProducts((current) => current.map((item) => (
+        item._id === product._id ? data.product : item
+      )));
+      setMessage("Product reactivated.");
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to reactivate product.");
     }
   };
 
@@ -159,10 +190,70 @@ function AdminManagement({ section }) {
     }
   };
 
+  const loadCustomerPage = async (page = 1) => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/admin/customers", {
+        params: { page, limit: 50, search: customerSearch || undefined }
+      });
+      setCustomers(data.customers || []);
+      setPagination({
+        currentPage: data.pagination.page,
+        totalPages: data.pagination.totalPages,
+        total: data.pagination.total
+      });
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to load customers.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadOrderPage = async (page = 1, status = orderStatusFilter) => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/orders/admin/all", {
+        params: { page, limit: 50, status: status || undefined }
+      });
+      setOrders(data.orders || []);
+      setPagination({
+        currentPage: data.pagination.currentPage,
+        totalPages: data.pagination.totalPages,
+        total: data.pagination.totalOrders
+      });
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to load orders.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const completePayment = async (orderId) => {
+    setError("");
+    setMessage("");
+    try {
+      const { data } = await api.patch(`/orders/admin/${orderId}/payment`);
+      setOrders((current) => current.map((order) => (
+        order._id === orderId ? data.order : order
+      )));
+      setMessage("Payment recorded.");
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to update payment.");
+    }
+  };
+
   const headings = {
     products: "Products & inventory",
     orders: "Order management",
     customers: "Customer management",
+  };
+
+  const signOut = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/products");
   };
 
   return (
@@ -172,7 +263,10 @@ function AdminManagement({ section }) {
           <p className="admin-kicker">SHOPSPHERE ADMIN</p>
           <h1>{headings[section]}</h1>
         </div>
-        <Link to="/admin">Dashboard overview</Link>
+        <div className="admin-header-actions">
+          <Link to="/">Back to Store</Link>
+          <button type="button" onClick={signOut}>Sign Out</button>
+        </div>
       </header>
 
       <nav className="admin-navigation" aria-label="Admin sections">
@@ -210,11 +304,11 @@ function AdminManagement({ section }) {
 
               <section className="admin-table-card">
                 <h2>Active products</h2>
-                {products.length === 0 ? <p className="admin-empty">No active products found.</p> : (
+                {products.filter((product) => product.isActive).length === 0 ? <p className="admin-empty">No active products found.</p> : (
                   <div className="admin-table-scroll">
                     <table>
                       <thead><tr><th>Product</th><th>SKU</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
-                      <tbody>{products.map((product) => (
+                      <tbody>{products.filter((product) => product.isActive).map((product) => (
                         <tr key={product._id}>
                           <td>{product.name}<small>{product.category}</small></td>
                           <td>{product.sku}</td>
@@ -230,12 +324,50 @@ function AdminManagement({ section }) {
                   </div>
                 )}
               </section>
+              <section className="admin-table-card">
+                <h2>Inactive products</h2>
+                {products.filter((product) => !product.isActive).length === 0 ? (
+                  <p className="admin-empty">No inactive products found.</p>
+                ) : (
+                  <div className="admin-table-scroll">
+                    <table>
+                      <thead><tr><th>Product</th><th>SKU</th><th>Stock</th><th>Actions</th></tr></thead>
+                      <tbody>{products.filter((product) => !product.isActive).map((product) => (
+                        <tr key={product._id}>
+                          <td>{product.name}<small>{product.category}</small></td>
+                          <td>{product.sku}</td>
+                          <td>{product.stock}</td>
+                          <td className="admin-row-actions">
+                            <button type="button" onClick={() => editProduct(product)}>Edit</button>
+                            <button type="button" onClick={() => reactivateProduct(product)}>Reactivate</button>
+                          </td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
             </>
           )}
 
           {section === "orders" && (
             <section className="admin-table-card">
               <h2>Orders</h2>
+              <label>
+                Filter by status
+                <select
+                  value={orderStatusFilter}
+                  onChange={(event) => {
+                    setOrderStatusFilter(event.target.value);
+                    loadOrderPage(1, event.target.value);
+                  }}
+                >
+                  <option value="">All statuses</option>
+                  {["pending","confirmed","processing","shipped","delivered","cancelled"].map((status) => (
+                    <option value={status} key={status}>{status}</option>
+                  ))}
+                </select>
+              </label>
               {orders.length === 0 ? <p className="admin-empty">No orders found.</p> : (
                 <div className="admin-table-scroll">
                   <table>
@@ -247,7 +379,12 @@ function AdminManagement({ section }) {
                           <td>#{order._id.slice(-8)}<small>{new Date(order.createdAt).toLocaleDateString("en-IN")}</small></td>
                           <td>{order.user?.name || order.shippingAddress?.fullName || "Customer"}<small>{order.user?.email}</small></td>
                           <td>₹{Number(order.total).toLocaleString("en-IN")}</td>
-                          <td>{order.paymentMethod?.toUpperCase()}<small>{order.paymentStatus}</small></td>
+                          <td>
+                            {order.paymentMethod?.toUpperCase()}<small>{order.paymentStatus}</small>
+                            {order.paymentMethod === "cod" && order.paymentStatus !== "paid" && order.paymentStatus !== "refunded" && (
+                              <button type="button" onClick={() => completePayment(order._id)}>Mark paid</button>
+                            )}
+                          </td>
                           <td>
                             <span className="admin-status">{order.orderStatus}</span>
                             {transitions.length > 0 && (
@@ -263,6 +400,11 @@ function AdminManagement({ section }) {
                   </table>
                 </div>
               )}
+              <div className="pagination">
+                <button type="button" disabled={pagination.currentPage <= 1} onClick={() => loadOrderPage(pagination.currentPage - 1)}>Previous</button>
+                <span>Page {pagination.currentPage} of {pagination.totalPages}</span>
+                <button type="button" disabled={pagination.currentPage >= pagination.totalPages} onClick={() => loadOrderPage(pagination.currentPage + 1)}>Next</button>
+              </div>
             </section>
           )}
 
@@ -270,6 +412,20 @@ function AdminManagement({ section }) {
             <div className="admin-customer-layout">
               <section className="admin-table-card">
                 <h2>Customers</h2>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    loadCustomerPage(1);
+                  }}
+                >
+                  <input
+                    type="search"
+                    value={customerSearch}
+                    onChange={(event) => setCustomerSearch(event.target.value)}
+                    placeholder="Search customers"
+                  />
+                  <button type="submit">Search</button>
+                </form>
                 {customers.length === 0 ? <p className="admin-empty">No customers found.</p> : (
                   <div className="admin-table-scroll">
                     <table>
@@ -285,6 +441,11 @@ function AdminManagement({ section }) {
                     </table>
                   </div>
                 )}
+                <div className="pagination">
+                  <button type="button" disabled={pagination.currentPage <= 1} onClick={() => loadCustomerPage(pagination.currentPage - 1)}>Previous</button>
+                  <span>Page {pagination.currentPage} of {pagination.totalPages}</span>
+                  <button type="button" disabled={pagination.currentPage >= pagination.totalPages} onClick={() => loadCustomerPage(pagination.currentPage + 1)}>Next</button>
+                </div>
               </section>
               {selectedCustomer && (
                 <section className="admin-table-card">

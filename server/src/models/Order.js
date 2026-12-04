@@ -154,6 +154,12 @@ const orderSchema = new mongoose.Schema(
       min: 0
     },
 
+    checkoutIdempotencyKey: {
+      type: String,
+      trim: true,
+      maxlength: 100
+    },
+
     // Payment information
     paymentMethod: {
       type: String,
@@ -187,5 +193,11 @@ const orderSchema = new mongoose.Schema(
 
 // 4. Index for faster customer order history
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1 });
+orderSchema.index({ paymentStatus: 1, orderStatus: 1, createdAt: -1 });
+orderSchema.index(
+  { user: 1, checkoutIdempotencyKey: 1 },
+  { unique: true, sparse: true }
+);
 
 module.exports = mongoose.model("Order", orderSchema);
